@@ -156,3 +156,60 @@ def test_measurements_errors(client):
     assert client.get(bad).status_code == 422
     unknown = "00000000-0000-0000-0000-000000000000"
     assert client.get(f"/api/measurements?dataset_id={unknown}").status_code == 404
+
+
+# 15 - Tableau de bord : chiffres clés et barres par salle (valeurs recalculées depuis le CSV).
+def test_dashboard_summary(client, dataset_id):
+    upload(client, dataset_id, "mesures-salles-2026-10-05.csv")
+    run_once(NOW)
+    summary = client.get(f"/api/dashboard/summary?dataset_id={dataset_id}").json()
+    assert (summary["measurements"], summary["rooms_count"], summary["co2_avg"], summary["co2_max"]) == (
+        63, 3, 738.2, 1572,
+    )
+    assert (summary["temperature_min"], summary["temperature_max"]) == (19.5, 23.1)
+    assert summary["co2_above_threshold_pct"] == 23.8  # 15 mesures sur 63 au-dessus de 1000 ppm
+    shares = {r["room"]: r["co2_above_threshold_pct"] for r in summary["rooms"]}
+    assert shares == {"A101": 14.3, "A102": 23.8, "B201": 33.3}
+    assert summary["rooms"][0]["co2_avg"] == 636.1  # même valeur que /stats
+    empty = client.get(f"/api/dashboard/summary?dataset_id={dataset_id}&room=Z999").json()
+    assert (empty["measurements"], empty["co2_avg"], empty["rooms"]) == (0, None, [])  # pas une erreur
+
+
+# 16 - Tableau de bord : courbes par heure de Paris, histogramme continu, carte de chaleur.
+def test_dashboard_charts(client, dataset_id):
+    upload(client, dataset_id, "mesures-salles-2026-10-05.csv")
+    run_once(NOW)
+    scope = f"dataset_id={dataset_id}"
+    points = client.get(f"/api/dashboard/timeseries?{scope}").json()["points"]
+    assert len(points) == 33 and sum(p["measurements"] for p in points) == 63  # 11 heures × 3 salles
+    assert points[0]["start"] == "2026-10-05T06:00:00Z"  # 8 h à Paris (UTC+2 en octobre)
+    days = client.get(f"/api/dashboard/timeseries?{scope}&bucket=day").json()["points"]
+    assert [p["start"] for p in days] == ["2026-10-04T22:00:00Z"] * 3  # minuit à Paris, une ligne par salle
+
+    histogram = client.get(f"/api/dashboard/histogram?{scope}").json()
+    starts = [b["start"] for b in histogram["bins"]]
+    assert starts == [400 + 100 * i for i in range(12)]  # de 400 à 1500 ppm, sans trou
+    assert histogram["bins"][10] == {"start": 1400, "end": 1500, "count": 0}  # tranche vide conservée
+    assert histogram["total"] == 63 == sum(b["count"] for b in histogram["bins"])
+
+    cells = client.get(f"/api/dashboard/heatmap?{scope}").json()["cells"]
+    assert {c["weekday"] for c in cells} == {1}  # le 5 octobre 2026 est un lundi
+    assert [c["hour"] for c in cells] == list(range(8, 19))
+    a101 = client.get(f"/api/dashboard/heatmap?{scope}&room=A101").json()["cells"]
+    assert a101[1] == {"weekday": 1, "hour": 9, "measurements": 2, "avg": 901.0}  # (826 + 976) / 2
+
+
+# 17 - Tableau de bord : bilan des dépôts ; paramètres invalides → 422 ; jeu inconnu → 404.
+def test_dashboard_quality_and_errors(client, dataset_id):
+    upload(client, dataset_id, "mesures-avec-erreurs.csv")
+    run_once(NOW)
+    quality = client.get(f"/api/dashboard/quality?dataset_id={dataset_id}").json()
+    item = quality["ingestions"][0]
+    assert (item["filename"], item["dataset_name"]) == ("mesures-avec-erreurs.csv", "Jeu de test")
+    assert (quality["rows_total"], quality["rows_accepted"]) == (item["rows_total"], item["rows_accepted"])
+    assert client.get("/api/dashboard/histogram?metric=pression").status_code == 422
+    assert client.get("/api/dashboard/timeseries?bucket=minute").status_code == 422
+    bad = "/api/dashboard/summary?from=2026-10-06T00:00:00Z&to=2026-10-05T00:00:00Z"
+    assert client.get(bad).status_code == 422
+    unknown = "00000000-0000-0000-0000-000000000000"
+    assert client.get(f"/api/dashboard/summary?dataset_id={unknown}").status_code == 404

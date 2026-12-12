@@ -1,5 +1,6 @@
 """Les cas d'utilisation : chaque fonction reçoit une session et applique une règle métier."""
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import func, select
@@ -178,33 +179,42 @@ def dataset_stats(
     rooms = [dict(row._mapping) for row in session.execute(query)]
     return {"dataset_id": dataset_id, "room": room, "from": date_from, "to": date_to, "rooms": rooms}
 
-def list_measurements(
-    session: Session,
-    dataset_id: uuid.UUID | None,
-    ingestion_id: uuid.UUID | None,
-    room: str | None,
-    date_from: datetime | None,
-    date_to: datetime | None,
-    page: int,
-    page_size: int,
-) -> dict:
-    """Une page de mesures, les plus récentes d'abord ; PostgreSQL compte et découpe."""
-    if dataset_id is not None and session.get(Dataset, dataset_id) is None:
+
+@dataclass
+class Filters:
+    """Les filtres communs aux mesures et au tableau de bord ; None = pas de filtre."""
+
+    dataset_id: uuid.UUID | None = None
+    ingestion_id: uuid.UUID | None = None
+    room: str | None = None
+    date_from: datetime | None = None  # inclus
+    date_to: datetime | None = None  # exclu
+
+
+def measurement_conditions(session: Session, filters: Filters) -> list:
+    """Traduire les filtres en conditions SQL ; jeu ou dépôt inconnu → NotFound."""
+    if filters.dataset_id is not None and session.get(Dataset, filters.dataset_id) is None:
         raise NotFound("Dataset not found")
-    if ingestion_id is not None and session.get(Ingestion, ingestion_id) is None:
+    if filters.ingestion_id is not None and session.get(Ingestion, filters.ingestion_id) is None:
         raise NotFound("Ingestion not found")
-    # Les mêmes filtres que les indicateurs ; chacun n'est ajouté que s'il est fourni.
+    # Chaque filtre n'est ajouté que s'il est fourni.
     conditions = []
-    if dataset_id is not None:
-        conditions.append(Measurement.dataset_id == dataset_id)
-    if ingestion_id is not None:
-        conditions.append(Measurement.ingestion_id == ingestion_id)
-    if room is not None:
-        conditions.append(Measurement.room == room)
-    if date_from is not None:
-        conditions.append(Measurement.measured_at >= date_from)  # from : inclus
-    if date_to is not None:
-        conditions.append(Measurement.measured_at < date_to)  # to : exclu
+    if filters.dataset_id is not None:
+        conditions.append(Measurement.dataset_id == filters.dataset_id)
+    if filters.ingestion_id is not None:
+        conditions.append(Measurement.ingestion_id == filters.ingestion_id)
+    if filters.room is not None:
+        conditions.append(Measurement.room == filters.room)
+    if filters.date_from is not None:
+        conditions.append(Measurement.measured_at >= filters.date_from)
+    if filters.date_to is not None:
+        conditions.append(Measurement.measured_at < filters.date_to)
+    return conditions
+
+
+def list_measurements(session: Session, filters: Filters, page: int, page_size: int) -> dict:
+    """Une page de mesures, les plus récentes d'abord ; PostgreSQL compte et découpe."""
+    conditions = measurement_conditions(session, filters)
     total = session.scalar(select(func.count()).select_from(Measurement).where(*conditions))
     # Tri complet (date, salle, id) : deux pages ne montrent jamais la même mesure.
     query = (

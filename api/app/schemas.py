@@ -94,3 +94,87 @@ class MeasurementPage(BaseModel):
     page_size: int
     total: int  # nombre de mesures qui correspondent aux filtres, toutes pages confondues
     pages: int
+
+
+# ---- Tableau de bord ----
+class DashboardIndicators(BaseModel):
+    measurements: int
+    co2_avg: float | None  # None : aucune mesure dans le périmètre
+    co2_max: int | None
+    temperature_avg: float | None
+    temperature_min: float | None
+    temperature_max: float | None
+    humidity_avg: float | None
+    co2_above_threshold_pct: float | None  # % des mesures au-dessus du seuil de CO2
+
+
+class DashboardRoom(DashboardIndicators):
+    room: str
+
+
+class DashboardSummary(DashboardIndicators):
+    co2_threshold: int
+    rooms_count: int
+    first_measured_at: datetime | None
+    last_measured_at: datetime | None
+    rooms: list[DashboardRoom]
+
+
+class TimePoint(BaseModel):
+    start: datetime  # début de l'heure (ou du jour), heure de Paris
+    room: str
+    measurements: int
+    co2_avg: float
+    temperature_avg: float
+    humidity_avg: float
+
+
+class DashboardTimeseries(BaseModel):
+    bucket: str
+    timezone: str
+    points: list[TimePoint]
+
+
+class HistogramBin(BaseModel):
+    start: float  # inclus
+    end: float  # exclu
+    count: int
+
+
+class DashboardHistogram(BaseModel):
+    metric: str
+    width: float
+    total: int
+    bins: list[HistogramBin]
+
+
+class HeatmapCell(BaseModel):
+    weekday: int  # 1 = lundi … 7 = dimanche
+    hour: int  # 0 à 23, heure de Paris
+    measurements: int
+    avg: float
+
+
+class DashboardHeatmap(BaseModel):
+    metric: str
+    timezone: str
+    cells: list[HeatmapCell]
+
+
+class IngestionQuality(BaseModel):
+    id: uuid.UUID
+    filename: str
+    dataset_name: str
+    rows_total: int | None
+    rows_accepted: int | None
+    rows_rejected: int | None
+    rows_duplicate: int | None
+    created_at: datetime
+
+
+class DashboardQuality(BaseModel):
+    rows_total: int
+    rows_accepted: int
+    rows_rejected: int
+    rows_duplicate: int
+    ingestions: list[IngestionQuality]

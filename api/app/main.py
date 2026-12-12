@@ -7,12 +7,13 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 from app.database import engine
-from app.routes import datasets, ingestions, measurements
+from app.routes import dashboard, datasets, ingestions, measurements
 
 app = FastAPI(title="CampusData", version="0.1.0")
 app.include_router(datasets)
 app.include_router(ingestions)
 app.include_router(measurements)
+app.include_router(dashboard)
 
 
 @app.exception_handler(OperationalError)
