@@ -158,6 +158,23 @@ td button + button { margin-left: .35rem; }
 }
 /* Première colonne des indicateurs (la salle) en vert, comme la maquette. */
 #stats td:first-child:not(:only-child) { color: var(--primary); font-weight: 600; }
+/* La salle est un bouton qui ressemble à un lien ; la salle ouverte est surlignée. */
+#stats td button.link {
+  padding: 0; border: none; background: none; color: inherit; font-weight: inherit;
+}
+#stats td button.link:hover { text-decoration: underline; background: none; }
+#stats tr.selected td { background: #e8f2f0; }
+
+/* ---- Détail d'une salle et pagination ---- */
+.room-detail { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
+.room-detail .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.room-detail h3 { margin: 0; }
+.pager {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  margin-top: 1rem; flex-wrap: wrap;
+}
+#page-info { color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
+
 /* Ligne d'état vide (« Aucun dépôt… », « Aucune mesure… ») : texte discret. */
 td:only-child { color: var(--muted); font-style: italic; }
 
@@ -183,6 +200,11 @@ td:only-child { color: var(--muted); font-style: italic; }
    le détail arrive depuis la droite (on « avance »), la liste depuis la gauche (on « revient »). */
 #dataset-detail { animation: from-right .3s ease-out; }
 #list-view { animation: from-left .3s ease-out; }
+.room-detail { animation: slide-down .25s ease-out; }
+@keyframes slide-down {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: none; }
+}
 @keyframes from-right {
   from { opacity: 0; transform: translateX(24px); }
   to   { opacity: 1; transform: none; }
@@ -194,7 +216,7 @@ td:only-child { color: var(--muted); font-style: italic; }
 /* Accessibilité : si l'utilisateur a demandé à réduire les animations dans son
    système, on garde un simple fondu, sans mouvement. */
 @media (prefers-reduced-motion: reduce) {
-  #dataset-detail, #list-view { animation: fade .2s ease-out; }
+  #dataset-detail, #list-view, .room-detail { animation: fade .2s ease-out; }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 }
 
@@ -206,4 +228,6 @@ td:only-child { color: var(--muted); font-style: italic; }
   .brand-sub { display: block; margin-left: 0; }
   /* Boutons pleine largeur : plus faciles à toucher. */
   .upload, .upload button, #dataset-form > button.primary, .filters button { width: 100%; }
+  .pager button { flex: 1; }
+  #page-info { order: -1; width: 100%; text-align: center; }
 }

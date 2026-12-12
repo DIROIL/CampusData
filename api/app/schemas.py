@@ -74,3 +74,23 @@ class StatsRead(BaseModel):
     from_: datetime | None = Field(alias="from")
     to: datetime | None
     rooms: list[RoomStats]
+
+class MeasurementRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    dataset_id: uuid.UUID
+    ingestion_id: uuid.UUID
+    room: str
+    measured_at: datetime
+    co2_ppm: int
+    temperature_c: float
+    humidity_pct: float
+
+
+class MeasurementPage(BaseModel):
+    items: list[MeasurementRead]
+    page: int
+    page_size: int
+    total: int  # nombre de mesures qui correspondent aux filtres, toutes pages confondues
+    pages: int

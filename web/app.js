@@ -4,6 +4,9 @@
 const message = document.querySelector("#message");
 let currentDataset = null;
 let followId = 0; // numéro du suivi en cours : un nouveau suivi (ou une suppression) arrête l'ancien
+let currentRoom = null; // salle dont on affiche les mesures (null : détail fermé)
+let currentPage = 1;
+let roomRequest = 0; // numéro de la dernière demande : une réponse plus ancienne est ignorée
 
 // Appeler l'API et renvoyer le JSON, ou lever une Error avec un message lisible.
 async function request(path, options = {}) {
@@ -103,6 +106,7 @@ function openDataset(dataset) {
   message.textContent = ""; // le message de l'écran précédent n'a plus de sens ici
   document.querySelector("#detail-title").textContent = dataset.name;
   document.querySelector("#report").replaceChildren();
+  closeRoom(); // la salle ouverte appartenait au jeu précédent
   loadIngestions();
   loadStats();
 }
@@ -248,8 +252,17 @@ async function loadStats() {
   }
   for (const r of stats.rooms) {
     const row = document.createElement("tr");
+    // La salle est un bouton : un clic affiche ses mesures sous le tableau.
+    const roomCell = document.createElement("td");
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "link";
+    open.textContent = r.room;
+    open.addEventListener("click", () => openRoom(r.room));
+    roomCell.append(open);
+    if (r.room === currentRoom) row.className = "selected";
     row.append(
-      cell(r.room),
+      roomCell,
       cell(r.measurements),
       cell(r.co2_avg),
       cell(r.co2_min),
@@ -262,10 +275,92 @@ async function loadStats() {
   }
 }
 
-document.querySelector("#stats-form").addEventListener("submit", (event) => {
+document.querySelector("#stats-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  loadStats();
+  await loadStats();
+  if (currentRoom) loadRoomMeasurements(1); // les nouvelles dates s'appliquent aussi au détail
 });
+
+// Ouvrir le détail d'une salle : ses mesures, page 1, juste sous le tableau.
+function openRoom(room) {
+  currentRoom = room;
+  for (const row of document.querySelectorAll("#stats tr")) {
+    const button = row.querySelector("button");
+    row.className = button && button.textContent === room ? "selected" : "";
+  }
+  const detail = document.querySelector("#room-detail");
+  detail.hidden = false;
+  detail.style.animation = "none"; // rejouer l'apparition, même si une autre salle était ouverte
+  void detail.offsetWidth;
+  detail.style.animation = "";
+  document.querySelector("#room-detail-title").textContent = `Mesures de ${room}`;
+  loadRoomMeasurements(1);
+  detail.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function closeRoom() {
+  currentRoom = null;
+  roomRequest++; // une réponse encore en route ne doit plus s'afficher
+  document.querySelector("#room-detail").hidden = true;
+  document.querySelector("#room-measurements").replaceChildren();
+  for (const row of document.querySelectorAll("#stats tr.selected")) row.className = "";
+}
+
+// Une page de mesures de la salle ouverte, filtrée par les dates du formulaire.
+async function loadRoomMeasurements(page) {
+  if (!currentDataset || !currentRoom) return;
+  const mine = ++roomRequest;
+  const params = new URLSearchParams({
+    dataset_id: currentDataset.id,
+    room: currentRoom,
+    page,
+    page_size: 10,
+  });
+  const from = toIso(document.querySelector("#from").value);
+  const to = toIso(document.querySelector("#to").value);
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  const prev = document.querySelector("#page-prev");
+  const next = document.querySelector("#page-next");
+  prev.disabled = next.disabled = true; // pas de double clic pendant le chargement
+  let result;
+  try {
+    result = await request(`/api/measurements?${params}`);
+  } catch (error) {
+    if (mine === roomRequest) message.textContent = error.message;
+    return;
+  }
+  if (mine !== roomRequest) return; // l'utilisateur a déjà demandé autre chose
+  currentPage = result.page;
+  const body = document.querySelector("#room-measurements");
+  body.replaceChildren();
+  if (result.items.length === 0) {
+    const row = document.createElement("tr");
+    const td = cell("Aucune mesure pour cette salle sur cette période.");
+    td.colSpan = 4;
+    row.append(td);
+    body.append(row);
+  }
+  for (const m of result.items) {
+    const row = document.createElement("tr");
+    row.append(
+      cell(new Date(m.measured_at).toLocaleString("fr-FR")),
+      cell(m.co2_ppm),
+      cell(m.temperature_c.toFixed(1)),
+      cell(m.humidity_pct.toFixed(1)),
+    );
+    body.append(row);
+  }
+  const pages = Math.max(result.pages, 1);
+  document.querySelector("#page-info").textContent =
+    `Page ${result.page} / ${pages} • ${result.total} mesure${result.total > 1 ? "s" : ""}`;
+  prev.disabled = result.page <= 1;
+  next.disabled = result.page >= result.pages;
+}
+
+document.querySelector("#page-prev").addEventListener("click", () => loadRoomMeasurements(currentPage - 1));
+document.querySelector("#page-next").addEventListener("click", () => loadRoomMeasurements(currentPage + 1));
+document.querySelector("#room-close").addEventListener("click", closeRoom);
 
 document.querySelector("#dataset-form").addEventListener("submit", async (event) => {
   event.preventDefault(); // ne pas recharger la page

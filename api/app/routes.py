@@ -8,12 +8,19 @@ from sqlalchemy.orm import Session
 
 from app import services
 from app.database import get_session
-from app.schemas import DatasetCreate, DatasetRead, IngestionRead, StatsRead
+from app.schemas import (
+    DatasetCreate,
+    DatasetRead,
+    IngestionRead,
+    MeasurementPage,
+    StatsRead,
+)
 
 MAX_FILE_SIZE = 1_048_576  # 1 Mio
 
 datasets = APIRouter(prefix="/api/datasets", tags=["datasets"])
 ingestions = APIRouter(prefix="/api/ingestions", tags=["ingestions"])
+measurements = APIRouter(prefix="/api/measurements", tags=["measurements"])
 
 
 class Status(str, Enum):
@@ -124,3 +131,24 @@ def retry_ingestion(ingestion_id: uuid.UUID, session: Session = Depends(get_sess
         raise HTTPException(status_code=404, detail=str(error)) from None
     except services.Conflict as error:
         raise HTTPException(status_code=409, detail=str(error)) from None
+
+@measurements.get("", response_model=MeasurementPage)
+def list_measurements(
+    dataset_id: uuid.UUID | None = None,
+    ingestion_id: uuid.UUID | None = None,
+    room: str | None = None,
+    date_from: datetime | None = Query(default=None, alias="from"),
+    date_to: datetime | None = Query(default=None, alias="to"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
+    session: Session = Depends(get_session),
+):
+    # Sans dataset_id : les mesures de tous les jeux (servira au tableau de bord).
+    if date_from and date_to and date_from >= date_to:
+        raise HTTPException(status_code=422, detail="from must be before to")
+    try:
+        return services.list_measurements(
+            session, dataset_id, ingestion_id, room, date_from, date_to, page, page_size
+        )
+    except services.NotFound as error:
+        raise HTTPException(status_code=404, detail=str(error)) from None

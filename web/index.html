@@ -126,7 +126,34 @@
             <tbody id="stats"></tbody>
           </table>
         </div>
-        <p class="hint">CO₂ en ppm • Température en °C • Humidité en %</p>
+        <p class="hint">CO₂ en ppm • Température en °C • Humidité en % • Cliquez sur une salle pour voir ses mesures.</p>
+
+        <!-- Détail d'une salle : ses mesures, 10 par page, avec les mêmes dates que le filtre. -->
+        <div id="room-detail" class="room-detail" hidden>
+          <div class="card-head">
+            <h3 id="room-detail-title">Mesures</h3>
+            <button type="button" id="room-close" class="back">Fermer ✕</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <caption class="visually-hidden">Mesures de la salle, les plus récentes d'abord</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">CO₂ (ppm)</th>
+                  <th scope="col">Température (°C)</th>
+                  <th scope="col">Humidité (%)</th>
+                </tr>
+              </thead>
+              <tbody id="room-measurements"></tbody>
+            </table>
+          </div>
+          <nav class="pager" aria-label="Pages des mesures">
+            <button type="button" id="page-prev">← Précédent</button>
+            <span id="page-info" aria-live="polite"></span>
+            <button type="button" id="page-next">Suivant →</button>
+          </nav>
+        </div>
       </div>
     </section>
   </main>

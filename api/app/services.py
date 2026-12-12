@@ -177,3 +177,47 @@ def dataset_stats(
     # Aucune mesure dans le filtre : rooms vaut [] (pas une erreur).
     rooms = [dict(row._mapping) for row in session.execute(query)]
     return {"dataset_id": dataset_id, "room": room, "from": date_from, "to": date_to, "rooms": rooms}
+
+def list_measurements(
+    session: Session,
+    dataset_id: uuid.UUID | None,
+    ingestion_id: uuid.UUID | None,
+    room: str | None,
+    date_from: datetime | None,
+    date_to: datetime | None,
+    page: int,
+    page_size: int,
+) -> dict:
+    """Une page de mesures, les plus récentes d'abord ; PostgreSQL compte et découpe."""
+    if dataset_id is not None and session.get(Dataset, dataset_id) is None:
+        raise NotFound("Dataset not found")
+    if ingestion_id is not None and session.get(Ingestion, ingestion_id) is None:
+        raise NotFound("Ingestion not found")
+    # Les mêmes filtres que les indicateurs ; chacun n'est ajouté que s'il est fourni.
+    conditions = []
+    if dataset_id is not None:
+        conditions.append(Measurement.dataset_id == dataset_id)
+    if ingestion_id is not None:
+        conditions.append(Measurement.ingestion_id == ingestion_id)
+    if room is not None:
+        conditions.append(Measurement.room == room)
+    if date_from is not None:
+        conditions.append(Measurement.measured_at >= date_from)  # from : inclus
+    if date_to is not None:
+        conditions.append(Measurement.measured_at < date_to)  # to : exclu
+    total = session.scalar(select(func.count()).select_from(Measurement).where(*conditions))
+    # Tri complet (date, salle, id) : deux pages ne montrent jamais la même mesure.
+    query = (
+        select(Measurement)
+        .where(*conditions)
+        .order_by(Measurement.measured_at.desc(), Measurement.room, Measurement.id.desc())
+        .offset((page - 1) * page_size)  # sauter les pages précédentes
+        .limit(page_size)  # seulement les lignes de cette page
+    )
+    return {
+        "items": session.scalars(query).all(),
+        "page": page,
+        "page_size": page_size,
+        "total": total,
+        "pages": (total + page_size - 1) // page_size,  # arrondi au-dessus ; 0 si aucune mesure
+    }

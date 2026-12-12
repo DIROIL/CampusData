@@ -129,3 +129,30 @@ def test_delete_dataset(client, dataset_id):
 def test_unknown_and_malformed_ids(client):
     assert client.get("/api/datasets/00000000-0000-0000-0000-000000000000").status_code == 404
     assert client.get("/api/datasets/pas-un-uuid").status_code == 422
+
+
+# 13 - Mesures d'une salle : 10 par page, les plus récentes d'abord ; dernière page incomplète.
+def test_measurements_pagination(client, dataset_id):
+    upload(client, dataset_id, "mesures-salles-2026-10-05.csv")
+    run_once(NOW)
+    url = f"/api/measurements?dataset_id={dataset_id}&room=A101"
+    first = client.get(url).json()
+    assert (first["total"], first["pages"], first["page"], len(first["items"])) == (21, 3, 1, 10)
+    assert all(m["room"] == "A101" for m in first["items"])
+    dates = [m["measured_at"] for m in first["items"]]
+    assert dates == sorted(dates, reverse=True)  # les plus récentes d'abord
+    second = client.get(url + "&page=2").json()["items"]
+    assert dates[-1] > second[0]["measured_at"]  # la page 2 continue la page 1, sans recouvrement
+    assert len(client.get(url + "&page=3").json()["items"]) == 1
+    assert client.get(url + "&page=4").json()["items"] == []  # au-delà : page vide, pas une erreur
+    assert client.get("/api/measurements").json()["total"] == 63  # sans filtre : tous les jeux
+
+
+# 14 - Mesures : paramètres invalides → 422 ; jeu inconnu → 404.
+def test_measurements_errors(client):
+    assert client.get("/api/measurements?page=0").status_code == 422
+    assert client.get("/api/measurements?page_size=101").status_code == 422
+    bad = "/api/measurements?from=2026-10-06T00:00:00Z&to=2026-10-05T00:00:00Z"
+    assert client.get(bad).status_code == 422
+    unknown = "00000000-0000-0000-0000-000000000000"
+    assert client.get(f"/api/measurements?dataset_id={unknown}").status_code == 404
