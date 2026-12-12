@@ -54,6 +54,14 @@ button:disabled { cursor: wait; opacity: .6; }
   text-transform: uppercase; letter-spacing: .03em; opacity: .85;
 }
 .topbar-version { margin: 0; font-size: .9rem; opacity: .85; }
+/* Onglets du bandeau : l'onglet actif (aria-current) est souligné en vert. */
+.tabs { display: flex; gap: .25rem; margin-right: auto; margin-left: 1rem; }
+.tab {
+  border: none; border-radius: 0; background: none; color: #fff; opacity: .8;
+  padding: .35rem .75rem; border-bottom: 3px solid transparent;
+}
+.tab:hover:not(:disabled) { background: rgba(255, 255, 255, .08); opacity: 1; }
+.tab[aria-current="page"] { opacity: 1; border-bottom-color: #6fc2b2; }
 
 /* ---- Contenu ---- */
 main { max-width: 72rem; margin: 0 auto; padding: 2rem 1rem; }
@@ -187,6 +195,63 @@ td:only-child { color: var(--muted); font-style: italic; }
 .report h4 { margin: 0 0 .5rem; }
 .report ul { margin: 0; padding-left: 1.25rem; }
 
+/* ---- Tableau de bord ---- */
+select {
+  width: 100%; padding: .6rem .8rem; border: 1px solid #cfd5dd; border-radius: 8px; background: #fff;
+}
+select:disabled { background: var(--bg); color: var(--muted); }
+.dash-filters { margin: 0 0 .5rem; }
+.dash-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .75rem; grid-column: 1 / -1; }
+.check { display: inline-flex; align-items: center; gap: .4rem; color: var(--muted); font-size: .9rem; }
+.check input { width: auto; margin: 0; }
+#dash-updated { margin: 0 0 1rem; }
+
+/* Chiffres clés : des cartes qui se rangent seules selon la largeur. */
+.kpis {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: 1rem; margin-bottom: 1.5rem;
+}
+.kpi {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem;
+}
+.kpi p { margin: 0; }
+.kpi-label { color: var(--muted); font-size: .85rem; font-weight: 600; }
+.kpi-value { font-size: 1.7rem; font-weight: 700; color: #191919; line-height: 1.3; }
+.kpi-value.small { font-size: 1.05rem; padding: .35rem 0; }
+.kpi-note { color: var(--muted); font-size: .85rem; }
+/* Statut : pastille de couleur + symbole + mot (la couleur ne porte jamais le sens seule). */
+.kpi-status { margin-top: .4rem !important; font-size: .85rem; font-weight: 600; color: #191919; }
+.kpi-status::before {
+  content: ""; display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .4rem;
+}
+.kpi-status[data-level="good"]::before { background: #0aac23; }
+.kpi-status[data-level="warning"]::before { background: #fbb315; }
+.kpi-status[data-level="critical"]::before { background: #dc3c3d; }
+
+/* Graphiques : deux colonnes sur grand écran, une seule sur mobile. */
+.dash-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.5rem; }
+.chart-card { min-width: 0; }
+.chart-card.wide { grid-column: 1 / -1; }
+.chart-card h2 { font-size: 1.1rem; margin: 0; }
+.chart-box { position: relative; height: 260px; margin-top: .75rem; }
+.chart-box.tall { height: 320px; }
+.data-view { margin-top: .75rem; font-size: .9rem; }
+.data-view summary { cursor: pointer; color: var(--primary); font-weight: 500; }
+.data-view table { min-width: 0; }
+.data-view th, .data-view td { padding: .4rem .75rem; }
+
+/* Carte de chaleur : 24 colonnes étroites, cases carrées, liseré blanc entre les cases. */
+.heatmap { min-width: 36rem; border-collapse: separate; border-spacing: 2px; table-layout: fixed; }
+.heatmap th, .heatmap td { padding: 0; border: none; font-size: .75rem; text-align: center; }
+.heatmap thead th { background: none; color: var(--muted); font-weight: 500; height: 1.5rem; }
+.heatmap tbody th { width: 2.75rem; color: var(--muted); font-weight: 500; text-align: left; }
+.heatmap td { height: 1.6rem; border-radius: 3px; background: #f2f4f7; position: relative; }
+.heat-legend {
+  display: flex; align-items: center; gap: .5rem; margin-top: .75rem; color: var(--muted); font-size: .85rem;
+}
+.heat-legend .ramp { display: inline-flex; gap: 2px; }
+.heat-legend .swatch { width: 1.5rem; height: .75rem; border-radius: 2px; }
+
 /* ---- Pied de page ---- */
 .footer {
   max-width: 72rem; margin: 0 auto; padding: 0 1rem 2rem;
@@ -200,6 +265,7 @@ td:only-child { color: var(--muted); font-style: italic; }
    le détail arrive depuis la droite (on « avance »), la liste depuis la gauche (on « revient »). */
 #dataset-detail { animation: from-right .3s ease-out; }
 #list-view { animation: from-left .3s ease-out; }
+#dashboard-view { animation: from-right .3s ease-out; }
 .room-detail { animation: slide-down .25s ease-out; }
 @keyframes slide-down {
   from { opacity: 0; transform: translateY(-8px); }
@@ -216,7 +282,7 @@ td:only-child { color: var(--muted); font-style: italic; }
 /* Accessibilité : si l'utilisateur a demandé à réduire les animations dans son
    système, on garde un simple fondu, sans mouvement. */
 @media (prefers-reduced-motion: reduce) {
-  #dataset-detail, #list-view, .room-detail { animation: fade .2s ease-out; }
+  #dataset-detail, #list-view, #dashboard-view, .room-detail { animation: fade .2s ease-out; }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 }
 
@@ -229,5 +295,9 @@ td:only-child { color: var(--muted); font-style: italic; }
   /* Boutons pleine largeur : plus faciles à toucher. */
   .upload, .upload button, #dataset-form > button.primary, .filters button { width: 100%; }
   .pager button { flex: 1; }
+  .dash-grid { grid-template-columns: minmax(0, 1fr); }
+  .tabs { order: 3; width: 100%; margin: 0; }
+  .tab { flex: 1; }
+  .kpi-value { font-size: 1.4rem; }
   #page-info { order: -1; width: 100%; text-align: center; }
 }

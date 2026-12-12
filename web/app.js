@@ -97,11 +97,24 @@ async function deleteDataset(dataset) {
   }
 }
 
+// Afficher un seul des trois écrans et marquer l'onglet correspondant.
+// Le détail d'un jeu fait partie de la section « Jeux de données ».
+function showScreen(selector) {
+  for (const screen of ["#list-view", "#dataset-detail", "#dashboard-view"]) {
+    document.querySelector(screen).hidden = screen !== selector;
+  }
+  const active = selector === "#dashboard-view" ? "#tab-dashboard" : "#tab-data";
+  for (const tab of ["#tab-data", "#tab-dashboard"]) {
+    const button = document.querySelector(tab);
+    if (tab === active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  }
+}
+
 function openDataset(dataset) {
   currentDataset = dataset;
   // Changer d'écran : on cache la liste et on affiche le détail, en haut de la page.
-  document.querySelector("#list-view").hidden = true;
-  document.querySelector("#dataset-detail").hidden = false;
+  showScreen("#dataset-detail");
   window.scrollTo(0, 0);
   message.textContent = ""; // le message de l'écran précédent n'a plus de sens ici
   document.querySelector("#detail-title").textContent = dataset.name;
@@ -115,14 +128,15 @@ function openDataset(dataset) {
 function showList() {
   followId++; // arrêter le suivi d'un dépôt en cours : on quitte ce jeu
   currentDataset = null;
-  document.querySelector("#dataset-detail").hidden = true;
-  document.querySelector("#list-view").hidden = false;
+  showScreen("#list-view");
+  if (location.hash) history.replaceState(null, "", location.pathname); // quitter #tableau-de-bord
   document.querySelector("#ingestion-status").textContent = "";
   window.scrollTo(0, 0);
   loadDatasets();
 }
 
 document.querySelector("#back").addEventListener("click", showList);
+document.querySelector("#tab-data").addEventListener("click", showList);
 
 // Afficher les dépôts du jeu ouvert, avec un bouton « Rapport » et « Relancer ».
 async function loadIngestions() {

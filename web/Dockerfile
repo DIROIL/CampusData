@@ -9,6 +9,8 @@ FROM nginxinc/nginx-unprivileged:stable-alpine
 COPY default.conf /etc/nginx/conf.d/default.conf
 # Les fichiers sont embarqués, contrairement au bind mount du développement.
 # TODO S2-S3 : compléter cette liste si vous ajoutez des fichiers au frontend.
-COPY index.html app.js styles.css /usr/share/nginx/html/
+COPY index.html app.js dashboard.js styles.css /usr/share/nginx/html/
+# Chart.js (MIT), copié depuis le registre npm : servi localement, sans CDN.
+COPY vendor/ /usr/share/nginx/html/vendor/
 # Port interne ; la publication est définie dans Compose ou via le Service.
 EXPOSE 8080

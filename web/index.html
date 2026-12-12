@@ -11,6 +11,11 @@
   <header class="topbar">
     <div class="topbar-inner">
       <p class="brand">CampusData <span class="brand-sub">Observatoire du campus</span></p>
+      <!-- Onglets : le même document, trois écrans ; le JavaScript affiche le bon. -->
+      <nav class="tabs" aria-label="Sections">
+        <button type="button" id="tab-data" class="tab" aria-current="page">Jeux de données</button>
+        <button type="button" id="tab-dashboard" class="tab">Tableau de bord</button>
+      </nav>
       <p class="topbar-version">Version : <span id="version">…</span></p>
     </div>
   </header>
@@ -156,6 +161,108 @@
         </div>
       </div>
     </section>
+
+    <!-- Écran 3 : le tableau de bord. Les graphiques sont dessinés par Chart.js
+         (web/vendor, servi par notre Nginx : rien n'est chargé depuis Internet). -->
+    <section id="dashboard-view" hidden aria-labelledby="dashboard-title">
+      <p class="eyebrow">Tableau de bord</p>
+      <h1 id="dashboard-title">Qualité de l'air du campus</h1>
+      <p class="lead">Indicateurs calculés par PostgreSQL sur le périmètre choisi.</p>
+
+      <!-- Filtres : une seule ligne au-dessus des graphiques ; chaque changement recharge tout. -->
+      <form id="dash-filters" class="card filters dash-filters">
+        <div class="field">
+          <label for="dash-dataset">Jeu de données</label>
+          <select id="dash-dataset"><option value="">Tous les jeux</option></select>
+        </div>
+        <div class="field">
+          <label for="dash-ingestion">Dépôt</label>
+          <select id="dash-ingestion" disabled><option value="">Tous les dépôts</option></select>
+        </div>
+        <div class="field">
+          <label for="dash-room">Salle</label>
+          <select id="dash-room"><option value="">Toutes les salles</option></select>
+        </div>
+        <div class="field">
+          <label for="dash-period">Période</label>
+          <select id="dash-period">
+            <option value="24h">24 dernières heures</option>
+            <option value="7d">7 derniers jours</option>
+            <option value="30d">30 derniers jours</option>
+            <option value="all">Toute la période</option>
+            <option value="custom">Dates personnalisées</option>
+          </select>
+        </div>
+        <div class="field" data-custom hidden>
+          <label for="dash-from">Du</label>
+          <input id="dash-from" type="datetime-local">
+        </div>
+        <div class="field" data-custom hidden>
+          <label for="dash-to">Au</label>
+          <input id="dash-to" type="datetime-local">
+        </div>
+        <div class="field">
+          <label for="dash-metric">Grandeur des graphiques</label>
+          <select id="dash-metric">
+            <option value="co2_ppm">CO₂ (ppm)</option>
+            <option value="temperature_c">Température (°C)</option>
+            <option value="humidity_pct">Humidité (%)</option>
+          </select>
+        </div>
+        <div class="dash-actions">
+          <label class="check"><input type="checkbox" id="dash-auto" checked> Actualiser chaque minute</label>
+          <button type="submit" class="primary">Actualiser</button>
+        </div>
+      </form>
+      <p id="dash-updated" class="hint" aria-live="polite"></p>
+
+      <!-- Chiffres clés : remplis par le JavaScript (textContent). -->
+      <div id="dash-kpis" class="kpis"></div>
+
+      <div class="dash-grid">
+        <section class="card chart-card">
+          <h2>CO₂ moyen par salle</h2>
+          <p class="hint">Ligne : seuil de 1000 ppm, au-delà duquel il faut aérer.</p>
+          <div class="chart-box"><canvas id="chart-rooms" role="img" aria-label="CO₂ moyen par salle"></canvas></div>
+          <details class="data-view"><summary>Voir les données</summary><div class="table-wrap"></div></details>
+        </section>
+
+        <section class="card chart-card">
+          <h2>Temps passé au-dessus de 1000 ppm</h2>
+          <p class="hint">Part des mesures de chaque salle au-dessus du seuil.</p>
+          <div class="chart-box"><canvas id="chart-threshold" role="img" aria-label="Part des mesures au-dessus de 1000 ppm par salle"></canvas></div>
+          <details class="data-view"><summary>Voir les données</summary><div class="table-wrap"></div></details>
+        </section>
+
+        <section class="card chart-card wide">
+          <h2 id="series-title">Évolution dans le temps</h2>
+          <p id="series-hint" class="hint">Moyenne par heure, heure de Paris.</p>
+          <div class="chart-box tall"><canvas id="chart-series" role="img" aria-label="Évolution par salle"></canvas></div>
+          <details class="data-view"><summary>Voir les données</summary><div class="table-wrap"></div></details>
+        </section>
+
+        <section class="card chart-card">
+          <h2 id="histogram-title">Répartition des valeurs</h2>
+          <p id="histogram-hint" class="hint">Nombre de mesures par tranche.</p>
+          <div class="chart-box"><canvas id="chart-histogram" role="img" aria-label="Histogramme des valeurs"></canvas></div>
+          <details class="data-view"><summary>Voir les données</summary><div class="table-wrap"></div></details>
+        </section>
+
+        <section class="card chart-card">
+          <h2>Qualité des dépôts</h2>
+          <p class="hint">Lignes acceptées, doublons et rejets par dépôt (filtres jeu et dépôt seulement).</p>
+          <div class="chart-box"><canvas id="chart-quality" role="img" aria-label="Qualité des dépôts"></canvas></div>
+          <details class="data-view"><summary>Voir les données</summary><div class="table-wrap"></div></details>
+        </section>
+
+        <section class="card chart-card wide">
+          <h2 id="heatmap-title">Moyenne par jour et par heure</h2>
+          <p class="hint">Heure de Paris. Plus la case est foncée, plus la valeur est élevée ; case vide : aucune mesure.</p>
+          <div class="table-wrap"><table id="heatmap" class="heatmap"></table></div>
+          <div id="heatmap-legend" class="heat-legend"></div>
+        </section>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
@@ -163,6 +270,8 @@
     <p>CSV → Dépôts → Indicateurs</p>
   </footer>
 
+  <script src="vendor/chart.umd.min.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="dashboard.js" defer></script>
 </body>
 </html>

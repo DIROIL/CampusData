@@ -140,3 +140,8 @@ compléter. Une observation laissée « à renseigner » n’est pas une validat
 Lorsque vous rédigez vos propres procédures, commentez aussi terminal, dossier,
 variables attendues et effet des commandes : votre README doit rester utilisable
 par une personne qui vient d’ouvrir son terminal.
+
+
+# Using grafana for real-time monitoring
+# For real time dashboards we need PromQl 
+# We need two dashboards historical and Realtime dashboards
