@@ -11,10 +11,11 @@
   <header class="topbar">
     <div class="topbar-inner">
       <p class="brand">CampusData <span class="brand-sub">Observatoire du campus</span></p>
-      <!-- Onglets : le même document, trois écrans ; le JavaScript affiche le bon. -->
+      <!-- Onglets : le même document, quatre écrans ; le JavaScript affiche le bon. -->
       <nav class="tabs" aria-label="Sections">
         <button type="button" id="tab-data" class="tab" aria-current="page">Jeux de données</button>
         <button type="button" id="tab-dashboard" class="tab">Tableau de bord</button>
+        <button type="button" id="tab-live" class="tab">Temps réel</button>
       </nav>
       <p class="topbar-version">Version : <span id="version">…</span></p>
     </div>
@@ -263,6 +264,64 @@
         </section>
       </div>
     </section>
+
+    <!-- Écran 4 : le temps réel. Le serveur envoie chaque mesure dès qu'elle est
+         enregistrée (/api/live) ; live.js met l'écran à jour sans recharger la page. -->
+    <section id="live-view" hidden aria-labelledby="live-title">
+      <p class="eyebrow">Temps réel</p>
+      <div class="card-head live-head">
+        <h1 id="live-title">Mesures en direct</h1>
+        <button type="button" id="live-pause">Mettre en pause</button>
+      </div>
+      <p class="lead">Chaque mesure du flux capteurs s'affiche dès qu'elle est contrôlée et enregistrée.</p>
+
+      <div class="kpis">
+        <div class="kpi">
+          <p class="kpi-label">Connexion</p>
+          <p id="live-link" class="kpi-status live-link" role="status"></p>
+        </div>
+        <div class="kpi">
+          <p class="kpi-label">Dernière mesure</p>
+          <p id="live-last" class="kpi-value small">—</p>
+        </div>
+        <div class="kpi">
+          <p class="kpi-label">Délai mesure → écran</p>
+          <p id="live-delay" class="kpi-value small">—</p>
+        </div>
+        <div class="kpi">
+          <p class="kpi-label">Reçues depuis 1 min</p>
+          <p id="live-rate" class="kpi-value small">0</p>
+        </div>
+      </div>
+
+      <p id="live-empty" class="card hint">Aucune salle pour l'instant : lancez le simulateur et le consommateur Kafka.</p>
+      <div id="live-cards" class="kpis"></div>
+
+      <section class="card chart-card">
+        <div class="card-head">
+          <h2 id="live-chart-title">15 dernières minutes</h2>
+          <div class="field">
+            <label for="live-metric" class="visually-hidden">Grandeur de la courbe</label>
+            <select id="live-metric">
+              <option value="co2_ppm">CO₂ (ppm)</option>
+              <option value="temperature_c">Température (°C)</option>
+              <option value="humidity_pct">Humidité (%)</option>
+            </select>
+          </div>
+        </div>
+        <div class="chart-box tall"><canvas id="live-chart" role="img" aria-label="Mesures des 15 dernières minutes, une courbe par salle ; les dernières valeurs sont dans les cartes et le tableau"></canvas></div>
+      </section>
+
+      <section class="card chart-card">
+        <h2>Dernières arrivées</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Heure</th><th scope="col">Salle</th><th scope="col">CO₂</th><th scope="col">Température</th><th scope="col">Humidité</th></tr></thead>
+            <tbody id="live-feed"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
   </main>
 
   <footer class="footer">
@@ -273,5 +332,6 @@
   <script src="vendor/chart.umd.min.js" defer></script>
   <script src="app.js" defer></script>
   <script src="dashboard.js" defer></script>
+  <script src="live.js" defer></script>
 </body>
 </html>

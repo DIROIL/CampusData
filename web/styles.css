@@ -150,7 +150,8 @@ button.back:hover { background: none; text-decoration: underline; }
 
 /* ---- Tableaux ---- */
 /* Sur petit écran, le tableau défile dans sa carte au lieu d'élargir la page. */
-.table-wrap { overflow-x: auto; margin: .75rem -1.5rem 0; }
+/* relative : les textes .visually-hidden (absolus) restent dans le cadre défilant. */
+.table-wrap { position: relative; overflow-x: auto; margin: .75rem -1.5rem 0; }
 table { border-collapse: collapse; width: 100%; min-width: 40rem; }
 th, td { padding: .75rem 1.5rem; text-align: left; border-bottom: 1px solid var(--border); }
 thead th { background: var(--bg); color: var(--muted); font-weight: 600; font-size: .9rem; }
@@ -252,6 +253,18 @@ select:disabled { background: var(--bg); color: var(--muted); }
 .heat-legend .ramp { display: inline-flex; gap: 2px; }
 .heat-legend .swatch { width: 1.5rem; height: .75rem; border-radius: 2px; }
 
+/* ---- Temps réel ---- */
+.live-head { margin-bottom: .5rem; }
+.live-head h1 { margin: .25rem 0; }
+.live-link { font-size: 1.05rem; padding: .35rem 0; margin-top: 0 !important; } /* aligné sur les chiffres voisins */
+.live-card { border-top: 4px solid var(--border); } /* couleur de la salle, posée par live.js */
+.live-room { font-size: 1rem; margin: 0; }
+.live-card .kpi-value { font-size: 1.4rem; white-space: nowrap; } /* « 1 780 ppm » sur une ligne */
+.live-card .kpi-note, #live-last, #live-delay, #live-rate { font-variant-numeric: tabular-nums; }
+/* Salle muette : valeur estompée, et « Aucune mesure récente » écrit en toutes lettres. */
+.live-card.silent .kpi-value { color: var(--muted); }
+.kpi-status[data-level="none"]::before { background: #9c9c9c; }
+
 /* ---- Pied de page ---- */
 .footer {
   max-width: 72rem; margin: 0 auto; padding: 0 1rem 2rem;
@@ -265,7 +278,7 @@ select:disabled { background: var(--bg); color: var(--muted); }
    le détail arrive depuis la droite (on « avance »), la liste depuis la gauche (on « revient »). */
 #dataset-detail { animation: from-right .3s ease-out; }
 #list-view { animation: from-left .3s ease-out; }
-#dashboard-view { animation: from-right .3s ease-out; }
+#dashboard-view, #live-view { animation: from-right .3s ease-out; }
 .room-detail { animation: slide-down .25s ease-out; }
 @keyframes slide-down {
   from { opacity: 0; transform: translateY(-8px); }
@@ -282,7 +295,7 @@ select:disabled { background: var(--bg); color: var(--muted); }
 /* Accessibilité : si l'utilisateur a demandé à réduire les animations dans son
    système, on garde un simple fondu, sans mouvement. */
 @media (prefers-reduced-motion: reduce) {
-  #dataset-detail, #list-view, #dashboard-view, .room-detail { animation: fade .2s ease-out; }
+  #dataset-detail, #list-view, #dashboard-view, #live-view, .room-detail { animation: fade .2s ease-out; }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 }
 
