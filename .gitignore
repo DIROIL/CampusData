@@ -22,3 +22,6 @@ kubeconfig*
 rendered*.yaml
 cloud.env
 proofs/private/
+
+# Fichiers internes de macOS
+.DS_Store
