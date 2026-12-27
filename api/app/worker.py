@@ -12,9 +12,11 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import OperationalError, ProgrammingError
+from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.ingestion import FileRejected, parse_csv
+from app.live import notify
 from app.models import Ingestion, Measurement
 
 log = logging.getLogger("worker")
@@ -37,6 +39,23 @@ def claim_next() -> Ingestion | None:
         ingestion.started_at = datetime.now(timezone.utc)
         session.commit()  # running est visible tout de suite par l'API
         return ingestion
+
+
+def announce(session: Session, ingestion: Ingestion) -> None:
+    """Écran « Temps réel » : annoncer le bilan du dépôt (émis après le COMMIT)."""
+    notify(
+        session,
+        {
+            "type": "ingestion",
+            "id": str(ingestion.id),
+            "dataset_id": str(ingestion.dataset_id),
+            "filename": ingestion.filename,
+            "status": ingestion.status,
+            "rows_accepted": ingestion.rows_accepted,
+            "rows_rejected": ingestion.rows_rejected,
+            "rows_duplicate": ingestion.rows_duplicate,
+        },
+    )
 
 
 def process(ingestion: Ingestion, now: datetime | None = None) -> None:
@@ -67,6 +86,7 @@ def process(ingestion: Ingestion, now: datetime | None = None) -> None:
             current.errors = result.errors
             current.status = "succeeded"
             current.finished_at = datetime.now(timezone.utc)
+            announce(session, current)
             session.commit()  # mesures et statut validés ensemble, ou pas du tout
             log.info("dépôt %s : succeeded (%s acceptées)", current.id, accepted)
         except Exception as error:
@@ -77,6 +97,7 @@ def process(ingestion: Ingestion, now: datetime | None = None) -> None:
             failed.status = "failed"
             failed.error_message = message
             failed.finished_at = datetime.now(timezone.utc)
+            announce(session, failed)
             session.commit()
             log.warning("dépôt %s : failed (%s)", ingestion.id, message)
 

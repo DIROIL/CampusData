@@ -1,4 +1,5 @@
 """Point d'entrée de l'API CampusData."""
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -7,13 +8,24 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 from app.database import engine
-from app.routes import dashboard, datasets, ingestions, measurements
+from app.live import hub
+from app.routes import dashboard, datasets, ingestions, live, measurements
 
-app = FastAPI(title="CampusData", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Écouter les notifications de PostgreSQL pendant toute la vie du processus."""
+    hub.start()
+    yield
+    hub.stop()
+
+
+app = FastAPI(title="CampusData", version="0.1.0", lifespan=lifespan)
 app.include_router(datasets)
 app.include_router(ingestions)
 app.include_router(measurements)
 app.include_router(dashboard)
+app.include_router(live)
 
 
 @app.exception_handler(OperationalError)

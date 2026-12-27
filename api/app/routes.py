@@ -4,11 +4,13 @@ from datetime import datetime
 from enum import Enum
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app import dashboard as dashboard_queries
 from app import services
 from app.database import get_session
+from app.live import hub
 from app.schemas import (
     DashboardHeatmap,
     DashboardHistogram,
@@ -28,6 +30,7 @@ datasets = APIRouter(prefix="/api/datasets", tags=["datasets"])
 ingestions = APIRouter(prefix="/api/ingestions", tags=["ingestions"])
 measurements = APIRouter(prefix="/api/measurements", tags=["measurements"])
 dashboard = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
+live = APIRouter(prefix="/api/live", tags=["live"])
 
 
 class Status(str, Enum):
@@ -225,3 +228,11 @@ def dashboard_quality(
     filters: services.Filters = Depends(measurement_filters), session: Session = Depends(get_session)
 ):
     return not_found(lambda: dashboard_queries.quality(session, filters))
+
+
+@live.get("", response_class=StreamingResponse)
+async def live_events():
+    """Flux SSE : ready, unavailable, measurement (flux Kafka) et ingestion (dépôt CSV terminé)."""
+    return StreamingResponse(
+        hub.events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"}
+    )

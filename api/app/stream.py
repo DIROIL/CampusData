@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.ingestion import EXPECTED_HEADER, MAX_DETAILED_ERRORS, check_line
+from app.live import notify
 from app.models import Dataset, Ingestion, Measurement
 
 TOPIC = os.environ.get("KAFKA_TOPIC", "campus.measurements")
@@ -106,6 +107,19 @@ def handle(raw: bytes | None, now: datetime | None = None) -> str:
             else:
                 outcome = "accepted"
                 ingestion.rows_accepted += 1
+                # Écran « Temps réel » : annoncé par PostgreSQL seulement après le COMMIT.
+                notify(
+                    session,
+                    {
+                        "type": "measurement",
+                        "dataset_id": str(ingestion.dataset_id),
+                        "room": row["room"],
+                        "measured_at": row["measured_at"].isoformat(),
+                        "co2_ppm": row["co2_ppm"],
+                        "temperature_c": float(row["temperature_c"]),
+                        "humidity_pct": float(row["humidity_pct"]),
+                    },
+                )
         ingestion.finished_at = datetime.now(timezone.utc)  # heure du dernier message traité
         session.commit()  # mesure et compteurs validés ensemble
     return outcome
