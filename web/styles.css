@@ -265,6 +265,21 @@ select:disabled { background: var(--bg); color: var(--muted); }
 .live-card.silent .kpi-value { color: var(--muted); }
 .kpi-status[data-level="none"]::before { background: #9c9c9c; }
 
+/* Carte des salles (live-map.js). */
+.live-map { margin-top: .75rem; }
+.live-map svg { display: block; }
+.live-map text { fill: #191919; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.live-map .building { fill: var(--muted); font-weight: 600; }
+.live-map .map-name { font-weight: 600; }
+.live-map .map-value { font-size: 1.15rem; font-weight: 700; }
+.live-map rect { stroke: rgba(25, 25, 25, .15); transition: fill .8s; }
+.live-map rect.silent { stroke: var(--muted); stroke-dasharray: 5 4; } /* salle muette : bord en tirets */
+.map-legend { max-width: 24rem; margin: 1rem 3rem 0 .25rem; color: var(--muted); font-size: .8rem; }
+.map-ramp { height: .6rem; border-radius: 3px; }
+.map-ticks { position: relative; height: 1.4rem; }
+.map-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.map-ticks span:first-child { transform: none; }
+
 /* ---- Pied de page ---- */
 .footer {
   max-width: 72rem; margin: 0 auto; padding: 0 1rem 2rem;
@@ -296,6 +311,7 @@ select:disabled { background: var(--bg); color: var(--muted); }
    système, on garde un simple fondu, sans mouvement. */
 @media (prefers-reduced-motion: reduce) {
   #dataset-detail, #list-view, #dashboard-view, #live-view, .room-detail { animation: fade .2s ease-out; }
+  .live-map rect { transition: none; }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 }
 

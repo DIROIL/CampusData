@@ -298,6 +298,13 @@
       <div id="live-cards" class="kpis"></div>
 
       <section class="card chart-card">
+        <h2>Carte des salles</h2>
+        <p class="hint">Plan schématique : une grande salle occupe plus de place, la couleur suit le CO₂.</p>
+        <div id="live-map" class="live-map"></div>
+        <div id="live-map-legend" class="map-legend" aria-hidden="true"></div>
+      </section>
+
+      <section class="card chart-card">
         <div class="card-head">
           <h2 id="live-chart-title">15 dernières minutes</h2>
           <div class="field">
@@ -309,6 +316,7 @@
             </select>
           </div>
         </div>
+        <p id="live-chart-hint" class="hint"></p>
         <div class="chart-box tall"><canvas id="live-chart" role="img" aria-label="Mesures des 15 dernières minutes, une courbe par salle ; les dernières valeurs sont dans les cartes et le tableau"></canvas></div>
       </section>
 
@@ -330,8 +338,10 @@
   </footer>
 
   <script src="vendor/chart.umd.min.js" defer></script>
+  <script src="vendor/d3.min.js" defer></script>
   <script src="app.js" defer></script>
   <script src="dashboard.js" defer></script>
+  <script src="live-map.js" defer></script>
   <script src="live.js" defer></script>
 </body>
 </html>

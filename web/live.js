@@ -1,7 +1,8 @@
 "use strict";
 // Temps réel : reçoit chaque mesure dès son enregistrement (GET /api/live, Server-Sent Events).
 // Utilise request(), cell(), message, showScreen() et closeRoom() (app.js), ainsi que
-// METRICS, STREAM_DATASET, colorFor(), format(), axes() et $() (dashboard.js), chargés avant.
+// METRICS, STREAM_DATASET, colorFor(), format(), axes() et $() (dashboard.js), et
+// renderLiveMap() (live-map.js), chargés avant.
 
 const WINDOW_MS = 15 * 60_000; // courbes : les 15 dernières minutes
 const FEED_SIZE = 10; // lignes du journal des dernières mesures
@@ -9,8 +10,14 @@ const PAGE_SIZE = 100; // maximum accepté par /api/measurements
 const MAX_PAGES = 30; // 6 salles toutes les 2 s pendant 15 min = 27 pages
 const RECONNECT_MS = 3000;
 
-// Échelle minimale des courbes : sans elle, le bruit du capteur (± 0,1 °C) remplirait le graphique.
-const LIVE_RANGE = { co2_ppm: [400, 1100], temperature_c: [15, 25], humidity_pct: [30, 60] };
+// Échelle verticale adaptée aux valeurs affichées : bornes arrondies à « step », hauteur d'au
+// moins « span » (sinon le seul bruit du capteur remplirait le graphique).
+const LIVE_SCALE = {
+  co2_ppm: { step: 20, span: 80 },
+  temperature_c: { step: 0.5, span: 2 },
+  humidity_pct: { step: 1, span: 4 },
+};
+const SMOOTH_MS = 15_000; // un point de courbe = moyenne de 15 s : le bruit s'efface, la tendance reste
 
 // Niveau de CO₂ d'une salle : symbole et mot, la couleur ne porte jamais le sens seule.
 const CO2_LEVELS = [
@@ -180,6 +187,18 @@ function createCard(name) {
   };
 }
 
+// État d'une salle, partagé par sa carte et par le plan : ils ne peuvent pas se contredire.
+function roomState(name) {
+  const room = liveRooms.get(name);
+  const last = room.last;
+  const silent = !last || Date.now() - last.at > silenceLimit(room);
+  // Une vieille valeur ne dit rien de l'air actuel : on n'affiche plus « Air sain ».
+  const { level, text } = silent
+    ? { level: "none", text: "Aucune mesure récente" }
+    : CO2_LEVELS.find((step) => last.co2_ppm <= step.max);
+  return { name, co2: last?.co2_ppm, silent, level, text };
+}
+
 function renderCards() {
   const names = [...liveRooms.keys()].sort();
   $("#live-empty").hidden = names.length > 0;
@@ -193,18 +212,17 @@ function renderCards() {
     }
     const { card, value, status, details, age } = room.card;
     const last = room.last;
-    const silent = !last || Date.now() - last.at > silenceLimit(room);
-    const co2 = last && CO2_LEVELS.find((step) => last.co2_ppm <= step.max);
+    const { silent, level, text } = roomState(name);
     card.classList.toggle("silent", silent);
     value.textContent = last ? `${format(last.co2_ppm)} ppm` : "—";
-    // Une vieille valeur ne dit rien de l'air actuel : on n'affiche plus « Air sain ».
-    status.dataset.level = silent ? "none" : co2.level;
-    status.textContent = silent ? "Aucune mesure récente" : co2.text;
+    status.dataset.level = level;
+    status.textContent = text;
     details.textContent = last
       ? `${format(last.temperature_c, 1)} °C · ${format(last.humidity_pct, 1)} % d'humidité`
       : "";
     age.textContent = last ? `Mesuré ${ago(last.at)}` : "Rien depuis 15 minutes";
   }
+  renderLiveMap(names.map(roomState));
 }
 
 function renderLiveKpis() {
@@ -245,6 +263,33 @@ function renderFeed() {
   $("#live-feed").replaceChildren(...rows);
 }
 
+// Moyenne par tranche de 15 s. Une mesure par minute : chaque tranche a un seul point, rien ne change.
+function smooth(points, metric) {
+  const slices = new Map();
+  for (const point of points) {
+    const key = Math.floor(point.at / SMOOTH_MS);
+    const slice = slices.get(key) ?? { x: 0, y: 0, count: 0 };
+    slice.x += point.at;
+    slice.y += point[metric];
+    slice.count++;
+    slices.set(key, slice);
+  }
+  return [...slices.values()].map(({ x, y, count }) => ({ x: x / count, y: y / count }));
+}
+
+function liveScale(datasets, metric) {
+  const values = datasets.flatMap((dataset) => dataset.data.map((point) => point.y));
+  if (values.length === 0) return {};
+  const { step, span } = LIVE_SCALE[metric];
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const margin = Math.max((high - low) * 0.1, (span - (high - low)) / 2);
+  return {
+    min: Math.max(0, Math.floor((low - margin) / step) * step),
+    max: Math.ceil((high + margin) / step) * step,
+  };
+}
+
 function renderLiveChart() {
   const metric = $("#live-metric").value;
   const info = METRICS[metric];
@@ -254,17 +299,18 @@ function renderLiveChart() {
     const room = liveRooms.get(name);
     return {
       label: name,
-      data: room.points.map((point) => ({ x: point.at, y: point[metric] })),
+      data: smooth(room.points, metric),
       borderColor: colorFor(name),
       backgroundColor: colorFor(name),
       borderWidth: 2,
       pointRadius: room.points.length <= 2 ? 4 : 0,
       pointHoverRadius: 5,
-      spanGaps: silenceLimit(room), // coupure plus longue : la courbe s'interrompt
+      tension: 0.25,
+      spanGaps: Math.max(3 * SMOOTH_MS, silenceLimit(room)), // coupure plus longue : la courbe s'interrompt
     };
   });
   const scales = axes({ valueTitle: info.unit, beginAtZero: false });
-  [scales.y.suggestedMin, scales.y.suggestedMax] = LIVE_RANGE[metric];
+  Object.assign(scales.y, liveScale(datasets, metric));
   scales.x = {
     ...scales.x,
     type: "linear", // instants en millisecondes : l'écart entre deux points reste exact
@@ -293,6 +339,11 @@ function renderLiveChart() {
       },
     },
   };
+  // Seuil hors de l'échelle : le dire, au lieu d'écraser les courbes pour le montrer.
+  const thresholdHidden = metric === "co2_ppm" && scales.y.max < 1000;
+  $("#live-chart-hint").textContent =
+    `Moyenne par tranche de ${SMOOTH_MS / 1000} s ; l'échelle s'adapte aux valeurs.` +
+    (thresholdHidden ? " Le seuil de 1000 ppm est au-dessus du graphique." : "");
   $("#live-chart-title").textContent = `15 dernières minutes : ${info.label} (${info.unit})`;
   if (liveChart) {
     liveChart.data.datasets = datasets;
