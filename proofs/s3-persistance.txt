@@ -1,0 +1,8 @@
+# S3 tâche 6 - 2026-12-31 02:21:29 CET - commit f38f02e + compose.yaml S3
+== AVANT
+{"id":"7624338d-72f5-48a2-99d2-63e875b46b8e","name":"Témoin S3","measurement_count":63}
+{"id":"afd23dbf-776a-4992-bc39-1ee5ce21dc59","name":"Flux capteurs (Kafka)","measurement_count":24}
+== docker compose down puis up -d (volumes gardés)
+== APRÈS
+{"id":"7624338d-72f5-48a2-99d2-63e875b46b8e","name":"Témoin S3","measurement_count":63}
+{"id":"afd23dbf-776a-4992-bc39-1ee5ce21dc59","name":"Flux capteurs (Kafka)","measurement_count":39}

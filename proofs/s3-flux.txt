@@ -1,0 +1,23 @@
+# S3 tâche 7b - 2026-12-31 02:22:36 CET
+== consommateur arrêté
+{"measurement_count":53}
+Consumer group 'campus-stream' has no active members.
+GROUP           TOPIC               PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID    
+campus-stream   campus.measurements 2          26              33              7               -              
+campus-stream   campus.measurements 1          31              40              9               -              
+campus-stream   campus.measurements 0          9               11              2               -              
+== consommateur relancé
+{"measurement_count":72}
+GROUP           TOPIC               PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID    
+campus-stream   campus.measurements 2          36              36              0               rdkafka-42c1e97
+campus-stream   campus.measurements 1          42              42              0               rdkafka-42c1e97
+campus-stream   campus.measurements 0          12              12              0               rdkafka-42c1e97
+== rattrapage
+stream-1  | 2026-12-31 01:23:09,114 INFO lecture du topic campus.measurements sur kafka:9092
+stream-1  | 2026-12-31 01:23:09,212 INFO message partition 0 offset 9 : accepted
+stream-1  | 2026-12-31 01:23:09,220 INFO message partition 0 offset 10 : accepted
+stream-1  | 2026-12-31 01:23:09,230 INFO message partition 1 offset 31 : accepted
+stream-1  | 2026-12-31 01:23:09,241 INFO message partition 1 offset 32 : accepted
+stream-1  | 2026-12-31 01:23:09,250 INFO message partition 1 offset 33 : duplicate
+stream-1  | 2026-12-31 01:23:09,260 INFO message partition 1 offset 34 : accepted
+stream-1  | 2026-12-31 01:23:09,270 INFO message partition 1 offset 35 : accepted

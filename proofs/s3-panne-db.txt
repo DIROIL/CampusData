@@ -1,0 +1,19 @@
+# S3 tâche 7 - 2026-12-31 02:22:02 CET
+== avant la panne
+live : 200
+ready : 200
+== base arrêtée
+live : 200
+ready : 503
+worker-1  | 2026-12-31 01:22:10,516 ERROR base indisponible, nouvel essai dans 5.0 s
+worker-1  | 2026-12-31 01:22:15,530 ERROR base indisponible, nouvel essai dans 5.0 s
+stream-1  | 2026-12-31 01:22:10,030 ERROR base indisponible, message relu dans 5 s
+stream-1  | 2026-12-31 01:22:15,042 ERROR base indisponible, message relu dans 5 s
+== base redémarrée (ready de nouveau à 200 après 1 s)
+live : 200
+ready : 200
+== fichier d'erreurs déposé après la reprise (attendu 4 / 7 / 1)
+{"filename":"erreurs.csv","status":"succeeded","rows_accepted":4,"rows_rejected":7,"rows_duplicate":1}
+== stream après la reprise
+stream-1  | 2026-12-31 01:22:30,071 INFO message partition 1 offset 29 : accepted
+stream-1  | 2026-12-31 01:22:30,081 INFO message partition 1 offset 30 : accepted

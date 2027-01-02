@@ -36,4 +36,6 @@ USER 10001:10001
 EXPOSE 8000
 # Forme JSON : Uvicorn reçoit directement les signaux d’arrêt du conteneur.
 # 0.0.0.0 écoute les interfaces du conteneur, pas seulement sa loopback.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Arrêt : /api/live garde des connexions ouvertes en permanence (temps réel) ;
+# au bout de 3 s, Uvicorn les ferme au lieu d'attendre que le navigateur parte.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "3"]

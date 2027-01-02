@@ -2,14 +2,79 @@
 
 Ce dossier est un **starter pédagogique**, pas l'application terminée. CampusData ingère des fichiers CSV de mesures de qualité de l'air (CO₂, température, humidité) et calcule des indicateurs par salle. Les routes métier, le worker d'ingestion et l'**interface** sont à réaliser en séance 2 selon l'énoncé. Les configurations d'infrastructure sont fournies pour être adaptées, exécutées et expliquées.
 
-## Utilisation
+## Lancer CampusData avec Docker Compose
+
+Il faut seulement **Docker** (avec Compose) démarré et le port 8080 libre. Toutes les commandes se lancent **depuis la racine du dépôt**, dans le même terminal.
+
+### Première fois
+
+```bash
+# 1. Créer .env avec un mot de passe aléatoire (sans écraser un .env existant)
+[ -f .env ] || (umask 077; S=$(openssl rand -hex 24); sed "/^#/!s/CHANGE_ME/$S/g" .env.example > .env)
+
+# 2. Charger la configuration et construire les deux images
+set -a; source .env; set +a
+export APP_VERSION=$(git rev-parse HEAD)
+docker compose build
+
+# 3. Démarrer la base, puis créer les tables (à faire AVANT de démarrer l'API)
+docker compose up -d --wait db
+docker compose run --rm api python -m app.init_db
+
+# 4. Démarrer le reste et vérifier
+docker compose up -d
+docker compose ps
+curl -i http://127.0.0.1:8080/health/ready
+```
+
+Résultat attendu : 7 services `Up` (`db`, `api` et `kafka` en `healthy`), puis `200` et `{"status":"ready"}`. Ouvrir ensuite <http://127.0.0.1:8080> : l'onglet **Temps réel** se remplit en une dizaine de secondes.
+
+### Les sept services
+
+| Service | Rôle | Accessible depuis le poste ? |
+|---|---|---|
+| `web` | Nginx : interface, et relais de `/api` vers l'API | Oui, `127.0.0.1:8080` |
+| `api` | API FastAPI | Non |
+| `worker` | Traite les fichiers CSV déposés | Non |
+| `db` | PostgreSQL, volume `pgdata` | Non |
+| `kafka` | Reçoit et garde les mesures du flux, volume `kafkadata` | Non |
+| `simulator` | Simule les capteurs de 6 salles | Non |
+| `stream` | Lit Kafka et enregistre les mesures dans la base | Non |
+
+### Au quotidien
+
+Dans un nouveau terminal, recharger d'abord la configuration : `set -a; source .env; set +a; export APP_VERSION=$(git rev-parse HEAD)`
+
+| Je veux… | Commande |
+|---|---|
+| Démarrer | `docker compose up -d` |
+| Voir l'état | `docker compose ps` |
+| Lire les messages d'un service | `docker compose logs -f stream` |
+| Appliquer un changement de code | `docker compose up -d --build` |
+| Changer le rythme des capteurs (10 s par défaut) | `SIMULATOR_INTERVAL_SECONDS=2 docker compose up -d simulator` |
+| Tout arrêter, données gardées | `docker compose down` |
+
+**Ne jamais lancer `docker compose down -v`** : l'option `-v` supprime les mesures et les messages Kafka.
+
+### Si ça ne marche pas
+
+| Symptôme | Solution |
+|---|---|
+| `port is already allocated` (8080) | L'environnement de développement tourne encore : `docker compose -f compose.dev.yaml down` (sans `-v`) |
+| `api` reste `unhealthy` | Tables absentes : `docker compose run --rm api python -m app.init_db` |
+| `502 Bad Gateway` après une reconstruction de l'API | Nginx garde l'ancienne adresse : `docker compose restart web` |
+| `password authentication failed` | Le volume a été créé avec un autre mot de passe : remettre l'ancien dans `.env` |
+
+Preuves de persistance et de reprise après panne : dossier `proofs/`. Recette : `S3/recette2.md`.
+
+## Utilisation du kit
 
 1. Copier tout le dossier dans un **dépôt étudiant** distinct, fichiers cachés compris.
 2. Lire l'énoncé et la préparation dans le support de cours.
 3. Générer `.env`, créer le **venv** Python 3.12 et installer `api/requirements-dev.lock`.
 4. S1 : démarrer **PostgreSQL** avec `compose.dev.yaml`, lancer le socle API sur le poste.
 5. S2 : développer `models`, `schemas`, `services`, `routes`, `database`, `init_db`, `ingestion` et `worker`, puis l'interface et les tests avec les fichiers de `data/`.
-6. S3 : utiliser `compose.yaml` avec API, worker et web conteneurisés.
+6. S3 : utiliser `compose.yaml` avec les sept services conteneurisés (voir plus haut).
 7. S4 : appliquer les manifestes Kubernetes, dont le CronJob d'ingestion, après import des images dans k3d.
 8. S5 : publier les images et créer un overlay cloud pointant vers leurs digests.
 9. S6 : copier `github-workflows/ci.yaml` dans `.github/workflows/ci.yaml` et l'adapter aux **tests métier** ; rédiger le README final à partir de `documents/readme-livraison.md`.
@@ -71,7 +136,7 @@ Ils ne remplacent pas la vérification du comportement après adaptation.
 | `web/dev.conf` | API sur le poste via le proxy conteneurisé | Vérifier le chemin de développement | **Même origine** en S2 |
 | `web/default.conf` et **Dockerfile** | API interne et fichiers embarqués | Inclure tous les assets livrés | Rendu et appels API dans l’**image** |
 | `compose.dev.yaml` | DB/proxy en **conteneurs**, API locale | Adapter l’environnement local | DB accessible sur le poste |
-| `compose.yaml` | Quatre services (db, api, worker, web), santé, ports et **volume** | Valider ordre d’initialisation et reprise | Témoin persistant |
+| `compose.yaml` | Sept services (db, kafka, api, worker, simulator, stream, web), santé, ports et **volume** | Valider ordre d’initialisation et reprise | Témoin persistant |
 | `.env.example` et `.gitignore` | Placeholders et fichiers non versionnés | Générer les valeurs réelles **hors Git** | Revue avant **commit** |
 | `k8s/00-namespace.yaml` | Périmètre des objets | Vérifier le contexte cible | **Namespace** correct |
 | `k8s/10-config.yaml` | Configuration non secrète | Créer le **Secret** séparément | Références cohérentes |

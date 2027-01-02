@@ -2,7 +2,8 @@
 # À PRÉPARER / ADAPTER : Recharger .env avec DATABASE_URL vers db ; fournir le module init_db réalisé en S2.
 # CONTRÔLE ATTENDU : Initialiser SQL avant d’attendre API prête, puis tester dépôt, traitement par le worker et persistance.
 #
-# Pile S3 : quatre services (db, api, worker, web), distincte de campusdata-dev.
+# Pile S3 : sept services (db, kafka, api, worker, simulator, stream, web),
+# distincte de campusdata-dev.
 # Lancer les commandes depuis la racine du dépôt étudiant.
 name: campusdata
 services:
@@ -70,6 +71,68 @@ services:
       db:
         condition: service_healthy
     restart: unless-stopped
+  # Broker Kafka : reçoit les mesures du simulateur et les garde pour stream.
+  kafka:
+    image: apache/kafka:4.1.0
+    # Port interne 9092 : joignable par simulator et stream sous le nom kafka:9092.
+    expose:
+      - "9092"
+    environment:
+      # Mode KRaft : un seul processus est à la fois broker et contrôleur (pas de ZooKeeper).
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      # Adresse que Kafka donne à ses clients : le nom du service, et non 127.0.0.1 comme en S2.
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      # Un seul broker : chaque donnée interne n'a qu'une copie.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+      # Par défaut l'image écrit dans /tmp : écrire dans le volume pour survivre à un down.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # Mémoire Java bornée : suffisant pour le TP sur un portable.
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx256m"
+    # Volume nommé : messages en attente et positions de lecture (offsets).
+    volumes:
+      - kafkadata:/var/lib/kafka/data
+    healthcheck:
+      # Vraie requête au broker ; mémoire réduite, car chaque contrôle lance un petit Java.
+      test: ["CMD-SHELL", "KAFKA_HEAP_OPTS='-Xmx64m' /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 20s
+    restart: unless-stopped
+  # Capteurs simulés : même image que l'API. Ne connaît que Kafka, jamais la base.
+  simulator:
+    image: campus-api:local
+    command: ["python", "-m", "app.simulator"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      # Secondes entre deux tours (une mesure par salle). Valeur du shell ou de .env, sinon 10.
+      SIMULATOR_INTERVAL_SECONDS: ${SIMULATOR_INTERVAL_SECONDS:-10}
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
+  # Consommateur du flux : lit Kafka, contrôle chaque mesure et l'enregistre dans la base.
+  stream:
+    image: campus-api:local
+    command: ["python", "-m", "app.stream"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?required}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
   web:
     image: campus-web:local
     build: ./web
@@ -81,6 +144,8 @@ services:
       api:
         condition: service_healthy
     restart: unless-stopped
-# Ne pas utiliser down -v pendant la preuve de persistance : cela supprime pgdata.
+# Ne pas utiliser down -v pendant la preuve de persistance : cela supprime
+# pgdata (les mesures) et kafkadata (les messages en attente et les offsets).
 volumes:
   pgdata:
+  kafkadata:
